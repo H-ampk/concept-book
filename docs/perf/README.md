@@ -144,8 +144,16 @@ seed は `244001`。日時は `2020-01-01T00:00:00.000Z` からの決定的な�
 
 - Phase 1 のアプリ: commit `aff56a64e11fc6e7ba3b164cc57f6686e228e878`。結果は `docs/perf/results/phase1/`。
 - 旧実装: アプリの基点は `2f28abd011128bed8c9de57de7ae46009fd18c4f`。計測用 commit `8dd6c78ad3d5a4655d4ca5410c018f15d03e49d1`（tree `a28d2e76ed37f91272bbee5389183aab808c4010`）は remote に無い。同じ差分は `docs/perf/patches/phase0-startup-gate.patch` に保存してある。結果は `docs/perf/results/phase0-remeasured/`。
-- この patch は、起動完了をログ読み取り後の学習モデルまで待つ条件と、プローブの `performance.now()` だけを足す。学習モデルの数式や旧実装の学習キャッシュは変えない。依存は基点 commit の `npm ci` のままである。
-- 再現手順: 基点を独立した worktree に取り、`git apply docs/perf/patches/phase0-startup-gate.patch` する。適用後の `git add -A` と `git write-tree` が `a28d2e76ed37f91272bbee5389183aab808c4010` と一致する。計測コマンドは `npm run perf:baseline`。この patch の終了条件は時刻比較であり、後述の連番判定とは別である。
+- この patch は、起動完了をログ読み取り後の学習モデルまで待つ条件と、プローブの `performance.now()` を足す。あわせて `perf/baseline.spec.ts` の結果ディレクトリを `PERF_RESULTS_DIR`（未指定時は `docs/perf/results`）から決める。学習モデルの数式や旧実装の学習キャッシュは変えない。依存は基点 commit の `npm ci` のままである。
+- 再現手順: この PR のチェックアウトを起点に、基点 commit を独立した worktree へ取り、patch は PR 側の絶対パスで適用する。基点の worktree 内には patch が無い。
+
+```bash
+git worktree add /path/to/base-worktree 2f28abd011128bed8c9de57de7ae46009fd18c4f
+git -C /path/to/base-worktree apply \
+  "$(pwd)/docs/perf/patches/phase0-startup-gate.patch"
+```
+
+適用後、基点 worktree で `git add -A` と `git write-tree` を実行し、tree が `a28d2e76ed37f91272bbee5389183aab808c4010` と一致することを確認する。計測コマンドは、既存結果を上書きしないディレクトリを `PERF_RESULTS_DIR` に指定して `npm run perf:baseline`。この patch の終了条件は時刻比較であり、後述の連番判定とは別である。
 - `docs/perf/results/` 直下の Phase 0 記録は上書きしていない。
 
 比較に使うのは、この同一条件の中央値である。単位はミリ秒。L は 1 試行なので方向の参考にとどめる。
@@ -165,7 +173,17 @@ seed は `244001`。日時は `2020-01-01T00:00:00.000Z` からの決定的な�
 
 現行の計測は、プローブ上の単調増加連番で順序を見る。所要時間は引き続き `performance.now()` の差分である。最新の `quizAttemptLogs` 読み取りより大きい連番で、BKT・クイズ統計・混同ペアが揃ったときだけ完了とする。同じ時刻でも、読み取り前の記録は除外し、読み取り後の記録は含める。連番は記録順であり、計算が閉じ込めたログ配列そのものは見ない。現行の App は読み取りを記録したあと、その結果を state に入れて `useMemo` で計算する。読み取りが重なった場合、より新しい読み取りの後に、より古い配列の計算が記録される余地がある。
 
-この連番定義の旧実装は、基点 `2f28abd011128bed8c9de57de7ae46009fd18c4f` に `docs/perf/patches/phase0-event-seq.patch` を適用した tree `b8f49db7d856c24a588842505c2a6f18432447d5` である。差分は起動完了条件、プローブの時刻と連番、その判定関数だけである。学習モデルの数式は変えない。適用後の `git write-tree` がこの tree と一致する。`npm ci` は基点のまま、計測コマンドは `PERF_RESULTS_DIR` を既存結果と別のディレクトリにして `npm run perf:baseline` である。
+この連番定義の旧実装は、基点 `2f28abd011128bed8c9de57de7ae46009fd18c4f` に `docs/perf/patches/phase0-event-seq.patch` を適用した tree `b8f49db7d856c24a588842505c2a6f18432447d5` である。差分は起動完了条件、プローブの時刻と連番、その判定関数、および結果ディレクトリを `PERF_RESULTS_DIR`（未指定時は `docs/perf/results`）から決める変更である。学習モデルの数式は変えない。`npm ci` は基点のまま、計測コマンドは `PERF_RESULTS_DIR` を既存結果と別のディレクトリにして `npm run perf:baseline` である。
+
+再現は PR のチェックアウトから行う。基点 worktree の相対パスでは patch を読めない。
+
+```bash
+git worktree add /path/to/base-worktree 2f28abd011128bed8c9de57de7ae46009fd18c4f
+git -C /path/to/base-worktree apply \
+  "$(pwd)/docs/perf/patches/phase0-event-seq.patch"
+```
+
+適用後、基点 worktree で `git add -A` と `git write-tree` を実行し、tree が `b8f49db7d856c24a588842505c2a6f18432447d5` と一致することを確認する。
 
 2026-11-28 に、連番定義で同じ端末・同じ Chromium 151.0.7922.34・seed `244001`・同じ試行数（S 5、M 3、L 1）を測り直した。時刻比較の表とは終了条件が違うので、数値を直接比べない。連番定義の中では Phase 0 と Phase 1 を比べる。
 

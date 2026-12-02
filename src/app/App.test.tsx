@@ -51,6 +51,8 @@ vi.mock("../components/ConceptGraphView", () => ({
 
 import { noteQuizLearningRevision } from "../storage/quizLearningRevision";
 import * as masteryModule from "../utils/mastery/getConceptMastery";
+import * as quizStatsModule from "../utils/quiz/getConceptQuizStats";
+import * as confusionModule from "../utils/quizStats";
 import { App } from "./App";
 
 const concept = (overrides: Partial<Concept> = {}): Concept => ({
@@ -218,6 +220,62 @@ describe("App mastery overview (#56)", () => {
     expect(getQuizAttemptLogs.mock.calls.length).toBe(reads);
     bkt.mockRestore();
     freshness.mockRestore();
+  });
+
+  it("日付をまたいで概念画面へ戻ると最終学習の表示だけを更新する", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const answeredAt = new Date(2026, 0, 1, 15, 0, 0);
+    vi.setSystemTime(answeredAt);
+    getQuizAttemptLogs.mockResolvedValue([
+      log({
+        questionConceptId: "concept-thin",
+        answeredAt: answeredAt.toISOString(),
+        correct: true
+      })
+    ]);
+    const user = userEvent.setup();
+    const bkt = vi.spyOn(masteryModule, "buildConceptMasteryMap");
+    const quizStats = vi.spyOn(quizStatsModule, "buildConceptQuizStatsMap");
+    const display = vi.spyOn(quizStatsModule, "conceptQuizStatsDisplayMapFromStats");
+    const confusion = vi.spyOn(confusionModule, "computeConfusionPairs");
+    render(<App />);
+
+    await waitFor(() => {
+      const text = [...display.mock.results].reverse().find((result) => result.type === "return");
+      expect(text?.type).toBe("return");
+      expect([...(text?.value as Map<string, string>).values()].join("\n")).toContain(
+        "最終学習: 今日"
+      );
+    });
+    const bktCalls = bkt.mock.calls.length;
+    const quizCalls = quizStats.mock.calls.length;
+    const confusionCalls = confusion.mock.calls.length;
+    const reads = getQuizAttemptLogs.mock.calls.length;
+    const questionReads = getQuizQuestions.mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "文脈" }));
+    vi.setSystemTime(new Date(2026, 0, 2, 15, 0, 0));
+    await user.click(screen.getByRole("button", { name: "概念" }));
+
+    await waitFor(() => {
+      const text = [...display.mock.results].reverse().find((result) => result.type === "return");
+      const value = [...(text?.value as Map<string, string>).values()].join("\n");
+      expect(value).toContain("正答率 100%　1勝0敗　最終学習: 昨日");
+    });
+    expect(bkt.mock.calls.length).toBe(bktCalls);
+    expect(quizStats.mock.calls.length).toBe(quizCalls);
+    expect(confusion.mock.calls.length).toBe(confusionCalls);
+    expect(getQuizAttemptLogs.mock.calls.length).toBe(reads);
+    expect(getQuizQuestions.mock.calls.length).toBe(questionReads);
+    expect(
+      within(screen.getByTestId("concept-list-item-concept-unlearned")).getByText("未学習")
+    ).toBeInTheDocument();
+    expect(display.mock.calls.some((call) => call[1] instanceof Date)).toBe(true);
+
+    bkt.mockRestore();
+    quizStats.mockRestore();
+    display.mockRestore();
+    confusion.mockRestore();
   });
 
   it("概念画面を開いたまま境界を越え、ログ更新で 7 日と 30 日の鮮度を付け直す", async () => {

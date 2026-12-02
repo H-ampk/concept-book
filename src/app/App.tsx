@@ -304,8 +304,11 @@ export const App = () => {
   );
 
   const conceptQuizStatsText = useMemo(
-    () => (conceptQuizStatsMap ? conceptQuizStatsDisplayMapFromStats(conceptQuizStatsMap) : undefined),
-    [conceptQuizStatsMap]
+    () =>
+      conceptQuizStatsMap
+        ? conceptQuizStatsDisplayMapFromStats(conceptQuizStatsMap, freshnessNow)
+        : undefined,
+    [conceptQuizStatsMap, freshnessNow]
   );
 
   const selectedConceptQuizStatsText = !selectedConcept || !conceptQuizStatsText

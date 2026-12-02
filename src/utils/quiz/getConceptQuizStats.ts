@@ -95,11 +95,12 @@ export function getConceptQuizStats(
 
 /** 学習済み概念のみ表示文字列を返す（未学習概念は Map に含めない） */
 export function conceptQuizStatsDisplayMapFromStats(
-  statsMap: ReadonlyMap<string, ConceptQuizStats>
+  statsMap: ReadonlyMap<string, ConceptQuizStats>,
+  now: Date = new Date()
 ): Map<string, string> {
   const displayMap = new Map<string, string>();
   for (const [conceptId, stats] of statsMap) {
-    displayMap.set(conceptId, formatConceptQuizStats(stats));
+    displayMap.set(conceptId, formatConceptQuizStats(stats, now));
   }
   return displayMap;
 }
