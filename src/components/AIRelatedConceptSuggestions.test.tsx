@@ -126,6 +126,29 @@ describe("AIRelatedConceptSuggestions", () => {
     expect(screen.queryByRole("button", { name: /をAI候補から追加/ })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["https://ollama.example.test", "外部の接続先への送信は、設定画面で許可してから利用できます。"],
+    ["file:///ollama", "Ollamaの接続先URLが不正なため、通信を中止しました。"]
+  ])("接続ポリシーのエラーを表示し、通信しない (%s)", async (baseUrl, expectedMessage) => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    localStorage.setItem(
+      AI_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_AI_SETTINGS, enabled: true, baseUrl })
+    );
+    const actual = await vi.importActual<typeof import("../features/ai/relatedConcepts")>(
+      "../features/ai/relatedConcepts"
+    );
+    suggestRelatedConceptsWithAI.mockImplementation(actual.suggestRelatedConceptsWithAI);
+
+    renderSuggestions();
+    await user.click(screen.getByRole("button", { name: "AIで候補を探す" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(expectedMessage);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("AI無効時はエラーを表示する", async () => {
     const user = userEvent.setup();
     localStorage.setItem(AI_SETTINGS_STORAGE_KEY, JSON.stringify({ ...DEFAULT_AI_SETTINGS, enabled: false }));

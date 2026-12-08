@@ -27,6 +27,8 @@ const shouldRethrowEmbeddingError = (error: unknown): boolean => {
   }
   return (
     error.code === "disabled" ||
+    error.code === "invalid-endpoint" ||
+    error.code === "external-consent-required" ||
     error.code === "model-not-found" ||
     error.code === "timeout" ||
     error.code === "connection-failed" ||

@@ -153,6 +153,29 @@ describe("buildRelatedConceptEmbeddingIndex", () => {
     expect(result.embeddings.get("stale")).toEqual([0.5, 0.5]);
   });
 
+  it.each(["invalid-endpoint", "external-consent-required"] as const)(
+    "%s は個別に再試行せず、そのまま呼び出し元へ伝える",
+    async (code) => {
+      const error = new AIError(code, "Ollama endpoint policy");
+      const embed = vi.fn().mockRejectedValue(error);
+      const cache = new MemoryConceptEmbeddingCache();
+
+      await expect(
+        buildRelatedConceptEmbeddingIndex({
+          items: [
+            { conceptId: "c1", text: "Concept A" },
+            { conceptId: "c2", text: "Concept B" }
+          ],
+          model: "bge-m3:latest",
+          provider: providerFrom(embed),
+          cache
+        })
+      ).rejects.toBe(error);
+      expect(embed).toHaveBeenCalledTimes(1);
+      expect(await cache.getAll()).toEqual([]);
+    }
+  );
+
   it("一部異常でも他の Concept の Embedding は返す", async () => {
     const cache = new MemoryConceptEmbeddingCache();
     const embed = vi.fn(async (input: string | string[]) => {
