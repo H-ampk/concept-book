@@ -29,10 +29,10 @@ export function formatRelativeDate(iso: string, now = new Date()): string {
   return `${year}/${month}/${day}`;
 }
 
-export function formatConceptQuizStats(stats: ConceptQuizStats): string {
+export function formatConceptQuizStats(stats: ConceptQuizStats, now: Date = new Date()): string {
   if (stats.totalAttempts === 0 || stats.accuracy === null || !stats.lastAnsweredAt) {
     return "未学習";
   }
 
-  return `正答率 ${stats.accuracy}%　${stats.correctAttempts}勝${stats.wrongAttempts}敗　最終学習: ${formatRelativeDate(stats.lastAnsweredAt)}`;
+  return `正答率 ${stats.accuracy}%　${stats.correctAttempts}勝${stats.wrongAttempts}敗　最終学習: ${formatRelativeDate(stats.lastAnsweredAt, now)}`;
 }
