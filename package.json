@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit --composite false -p tsconfig.node.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "perf:baseline": "npm run build && playwright test -c playwright.perf.config.ts",
